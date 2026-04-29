@@ -1,0 +1,1028 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Winkler Method — Dissolved Oxygen Virtual Lab</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,300;0,400;0,600;1,400&display=swap');
+
+  :root {
+    --bg:        #f0f2f5;
+    --surface:   #ffffff;
+    --surface2:  #f7f8fa;
+    --border:    #dce1ea;
+    --border2:   #c8d0dc;
+    --accent:    #1a7a5e;
+    --accent-lt: #e6f4f0;
+    --accent2:   #b07d10;
+    --accent2-lt:#fdf4e0;
+    --danger:    #c0392b;
+    --danger-lt: #fdf0ee;
+    --text:      #1c2333;
+    --text-dim:  #7a8699;
+    --text-mid:  #4a5568;
+    --shadow:    0 1px 4px rgba(0,0,0,0.08);
+    --shadow-md: 0 3px 12px rgba(0,0,0,0.10);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; overflow: hidden; }
+
+  body {
+    font-family: 'IBM Plex Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 13px;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* HEADER */
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 20px; height: 44px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+    box-shadow: var(--shadow);
+    z-index: 10;
+  }
+
+  header h1 {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12px; font-weight: 500;
+    color: var(--accent);
+    letter-spacing: 0.07em; text-transform: uppercase;
+  }
+
+  .subtitle {
+    font-size: 10px; color: var(--text-dim);
+    font-family: 'IBM Plex Mono', monospace; margin-top: 1px;
+  }
+
+  .mode-toggle { display: flex; gap: 5px; }
+
+  .mode-btn {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px; padding: 4px 12px;
+    border: 1px solid var(--border2);
+    background: var(--surface2); color: var(--text-dim);
+    cursor: pointer; letter-spacing: 0.05em; text-transform: uppercase;
+    transition: all 0.18s; border-radius: 2px;
+  }
+  .mode-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .mode-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+  /* MAIN LAYOUT */
+  .main-layout {
+    display: grid;
+    grid-template-columns: 1fr 320px;
+    flex: 1; overflow: hidden;
+    height: calc(100vh - 44px);
+  }
+
+  /* LEFT PANEL */
+  .lab-panel {
+    display: flex; flex-direction: column;
+    overflow: hidden; background: var(--bg);
+  }
+
+  .step-nav {
+    display: flex; align-items: center;
+    padding: 7px 16px; gap: 0;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+
+  .step-pip { display: flex; align-items: center; }
+  .step-wrap { display: flex; flex-direction: column; align-items: center; }
+
+  .step-dot {
+    width: 24px; height: 24px; border-radius: 50%;
+    border: 2px solid var(--border2); background: var(--surface2);
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'IBM Plex Mono', monospace; font-size: 9px;
+    color: var(--text-dim); transition: all 0.25s;
+    flex-shrink: 0; position: relative;
+  }
+  .step-dot.active { border-color: var(--accent); background: var(--accent-lt); color: var(--accent); font-weight: 600; }
+  .step-dot.done   { border-color: var(--accent); background: var(--accent); color: #fff; }
+  .step-dot.done::after { content: '✓'; position: absolute; font-size: 9px; }
+
+  .step-label {
+    font-family: 'IBM Plex Mono', monospace; font-size: 8px;
+    color: var(--text-dim); margin-top: 3px; white-space: nowrap; letter-spacing: 0.04em;
+  }
+
+  .step-connector {
+    width: 28px; height: 2px; background: var(--border);
+    flex-shrink: 0; margin-bottom: 12px; transition: background 0.3s;
+  }
+  .step-connector.done { background: var(--accent); }
+
+  .sim-area {
+    flex: 1; display: flex; flex-direction: column;
+    padding: 12px 18px 10px; overflow-y: auto;
+  }
+
+  .step-title {
+    font-family: 'IBM Plex Mono', monospace; font-size: 10px;
+    color: var(--accent); letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 3px;
+  }
+
+  .step-desc {
+    font-size: 12px; color: var(--text-mid);
+    margin-bottom: 8px; max-width: 560px; line-height: 1.45;
+  }
+
+  .hint-box {
+    background: var(--accent-lt); border: 1px solid #a8d5c8;
+    border-left: 3px solid var(--accent);
+    padding: 6px 10px; font-size: 11px; color: #1a5c47;
+    margin-bottom: 10px; max-width: 560px; line-height: 1.45;
+    display: none; border-radius: 2px;
+  }
+  .hint-box.visible { display: block; }
+
+  .vessel-stage {
+    display: flex; align-items: flex-end;
+    justify-content: flex-start; gap: 20px; margin-bottom: 10px;
+  }
+
+  .vessel-wrap {
+    display: flex; flex-direction: column;
+    align-items: center; gap: 4px;
+  }
+
+  .vessel-label {
+    font-family: 'IBM Plex Mono', monospace; font-size: 8px;
+    color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.05em;
+  }
+
+  .reaction-label {
+    font-family: 'IBM Plex Mono', monospace; font-size: 8px;
+    color: var(--text-dim); text-align: center; letter-spacing: 0.04em; margin-top: 2px;
+  }
+
+  .liquid-fill {
+    transition: height 0.6s cubic-bezier(0.4,0,0.2,1),
+                y 0.6s cubic-bezier(0.4,0,0.2,1),
+                fill 1.1s ease;
+  }
+  .precipitate-layer { transition: opacity 0.8s ease, fill 1.4s ease; opacity: 0; }
+  .precipitate-layer.visible { opacity: 1; }
+
+  .controls-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+
+  .btn {
+    font-family: 'IBM Plex Mono', monospace; font-size: 10px;
+    padding: 6px 14px; border: 1px solid var(--border2);
+    background: var(--surface); color: var(--text-mid);
+    cursor: pointer; letter-spacing: 0.04em; text-transform: uppercase;
+    transition: all 0.18s; border-radius: 2px; box-shadow: var(--shadow);
+  }
+  .btn:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-lt); }
+  .btn.primary { background: var(--accent); color: #fff; border-color: var(--accent); box-shadow: none; }
+  .btn.primary:hover { background: #165f49; }
+  .btn:disabled { opacity: 0.38; cursor: not-allowed; pointer-events: none; }
+
+  .status-badge {
+    display: inline-block;
+    font-family: 'IBM Plex Mono', monospace; font-size: 9px;
+    padding: 3px 9px; border: 1px solid var(--border2);
+    color: var(--text-dim); letter-spacing: 0.06em; text-transform: uppercase;
+    transition: all 0.35s; border-radius: 2px;
+  }
+  .status-badge.ok   { border-color: var(--accent);  color: var(--accent);  background: var(--accent-lt); }
+  .status-badge.warn { border-color: var(--accent2); color: var(--accent2); background: var(--accent2-lt); }
+  .status-badge.err  { border-color: var(--danger);  color: var(--danger);  background: var(--danger-lt); }
+
+  .chem-eq {
+    background: var(--surface2); border: 1px solid var(--border);
+    padding: 5px 10px; font-family: 'IBM Plex Mono', monospace;
+    font-size: 9px; color: var(--text-mid);
+    margin-bottom: 8px; line-height: 1.65; border-radius: 2px; max-width: 380px;
+  }
+
+  .titration-row {
+    display: flex; flex-direction: column;
+    gap: 8px; max-width: 440px; margin-top: 4px;
+  }
+
+  .slider-group {
+    display: flex; align-items: center; gap: 10px;
+    background: var(--surface); border: 1px solid var(--border);
+    padding: 6px 10px; border-radius: 2px;
+  }
+
+  .slider-group label {
+    font-family: 'IBM Plex Mono', monospace; font-size: 9px;
+    color: var(--text-dim); white-space: nowrap; text-transform: uppercase;
+    letter-spacing: 0.05em; min-width: 90px;
+  }
+
+  input[type=range] { flex: 1; accent-color: var(--accent); height: 3px; cursor: pointer; }
+
+  .volume-display {
+    font-family: 'IBM Plex Mono', monospace; font-size: 13px;
+    color: var(--accent2); min-width: 56px; text-align: right; font-weight: 500;
+  }
+
+  .meniscus-note { font-size: 9px; color: var(--text-dim); font-style: italic; margin-top: 2px; text-align: center; }
+
+  .bubble-toggle { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+
+  .toggle-switch {
+    width: 32px; height: 18px; background: var(--border2);
+    border-radius: 9px; position: relative; cursor: pointer;
+    transition: background 0.3s; flex-shrink: 0;
+  }
+  .toggle-switch.on { background: var(--danger); }
+  .toggle-switch::after {
+    content: ''; position: absolute;
+    width: 12px; height: 12px; background: white;
+    border-radius: 50%; top: 3px; left: 3px;
+    transition: transform 0.3s; box-shadow: 0 1px 3px rgba(0,0,0,0.15);
+  }
+  .toggle-switch.on::after { transform: translateX(14px); }
+  .toggle-label { font-size: 11px; color: var(--text-mid); }
+
+  /* RIGHT NOTEBOOK */
+  .notebook-panel {
+    display: flex; flex-direction: column;
+    background: var(--surface); border-left: 1px solid var(--border); overflow-y: auto;
+  }
+
+  .nb-header {
+    padding: 9px 14px; border-bottom: 1px solid var(--border);
+    font-family: 'IBM Plex Mono', monospace; font-size: 10px;
+    color: var(--accent); letter-spacing: 0.1em; text-transform: uppercase;
+    flex-shrink: 0; background: var(--accent-lt);
+  }
+
+  .nb-section { padding: 9px 14px; border-bottom: 1px solid var(--border); }
+
+  .nb-section h3 {
+    font-family: 'IBM Plex Mono', monospace; font-size: 8px;
+    color: var(--text-dim); letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 6px;
+  }
+
+  .obs-log { display: flex; flex-direction: column; max-height: 110px; overflow-y: auto; }
+
+  .obs-entry {
+    font-size: 10px; color: var(--text-mid);
+    display: flex; gap: 7px; line-height: 1.4;
+    padding: 3px 0; border-bottom: 1px solid var(--border);
+    animation: fadeIn 0.3s ease;
+  }
+
+  .obs-entry .obs-step {
+    font-family: 'IBM Plex Mono', monospace; font-size: 8px;
+    color: var(--text-dim); white-space: nowrap; padding-top: 1px; min-width: 26px;
+  }
+
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(-2px); } to { opacity: 1; transform: none; } }
+
+  .nb-data-row {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 4px 0; border-bottom: 1px solid var(--border);
+  }
+
+  .nb-data-row .dk { font-family: 'IBM Plex Mono', monospace; font-size: 9px; color: var(--text-dim); }
+  .nb-data-row .dv { font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: var(--accent2); font-weight: 500; }
+  .nb-data-row .dv.unset { color: var(--border2); font-size: 10px; font-weight: 400; }
+
+  textarea.nb-textarea {
+    width: 100%; background: var(--surface2);
+    border: 1px solid var(--border); color: var(--text);
+    font-family: 'IBM Plex Sans', sans-serif; font-size: 11px;
+    padding: 6px; resize: vertical; min-height: 52px;
+    line-height: 1.45; outline: none; transition: border-color 0.2s; border-radius: 2px;
+  }
+  textarea.nb-textarea:focus { border-color: var(--accent); }
+
+  select.nb-select {
+    width: 100%; background: var(--surface2); border: 1px solid var(--border);
+    color: var(--text); font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px; padding: 5px 8px; cursor: pointer; outline: none;
+    appearance: none; margin-bottom: 5px; border-radius: 2px;
+  }
+  select.nb-select:focus { border-color: var(--accent); }
+
+  .submit-section { padding: 10px 14px; }
+
+  /* RESULTS OVERLAY */
+  .results-overlay {
+    position: fixed; inset: 0;
+    background: rgba(240,242,245,0.93);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 100; opacity: 0; pointer-events: none; transition: opacity 0.35s;
+  }
+  .results-overlay.visible { opacity: 1; pointer-events: all; }
+
+  .results-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-top: 3px solid var(--accent);
+    padding: 22px 26px; max-width: 540px; width: 90%;
+    max-height: 88vh; overflow-y: auto;
+    box-shadow: var(--shadow-md); border-radius: 3px;
+  }
+
+  .results-card h2 {
+    font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: var(--accent);
+    letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 14px;
+  }
+
+  .do-comparison { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px; }
+
+  .do-box {
+    padding: 12px; border: 1px solid var(--border);
+    text-align: center; background: var(--surface2); border-radius: 2px;
+  }
+  .do-box .do-label { font-family: 'IBM Plex Mono', monospace; font-size: 8px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 4px; }
+  .do-box .do-val { font-family: 'IBM Plex Mono', monospace; font-size: 24px; font-weight: 500; color: var(--accent2); }
+  .do-box .do-unit { font-size: 9px; color: var(--text-dim); margin-top: 2px; }
+
+  .error-pct { text-align: center; font-family: 'IBM Plex Mono', monospace; font-size: 10px; color: var(--text-mid); margin-bottom: 14px; }
+  .error-pct span { color: var(--accent2); font-size: 13px; font-weight: 500; }
+
+  .feedback-list { display: flex; flex-direction: column; gap: 7px; margin-bottom: 14px; }
+
+  .feedback-item {
+    padding: 8px 12px; border-left: 3px solid var(--border);
+    font-size: 11px; color: var(--text-mid); line-height: 1.5; border-radius: 0 2px 2px 0;
+  }
+  .feedback-item.issue { border-left-color: var(--danger); background: var(--danger-lt); }
+  .feedback-item.ok    { border-left-color: var(--accent); background: var(--accent-lt); }
+  .feedback-item.info  { border-left-color: var(--accent2); background: var(--accent2-lt); }
+  .feedback-item strong {
+    display: block; font-weight: 600; color: var(--text); margin-bottom: 2px;
+    font-size: 10px; font-family: 'IBM Plex Mono', monospace;
+    text-transform: uppercase; letter-spacing: 0.04em;
+  }
+
+  ::-webkit-scrollbar { width: 4px; height: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>Winkler Method — Dissolved Oxygen</h1>
+    <div class="subtitle">IB Experimental Sciences · Virtual Lab Practical</div>
+  </div>
+  <div class="mode-toggle">
+    <button class="mode-btn active" onclick="setMode('guided')" id="btn-guided">Guided</button>
+    <button class="mode-btn" onclick="setMode('assessment')" id="btn-assess">Assessment</button>
+  </div>
+</header>
+
+<div class="main-layout">
+
+  <div class="lab-panel">
+    <div class="step-nav" id="stepNav"></div>
+    <div class="sim-area" id="simArea"></div>
+  </div>
+
+  <div class="notebook-panel">
+    <div class="nb-header">📓 Lab Notebook</div>
+
+    <div class="nb-section">
+      <h3>Observations Log</h3>
+      <div class="obs-log" id="obsLog">
+        <div class="obs-entry" style="color:var(--text-dim);font-style:italic;">Observations appear here as you proceed…</div>
+      </div>
+    </div>
+
+    <div class="nb-section">
+      <h3>Quantitative Data</h3>
+      <div class="nb-data-row"><span class="dk">Initial burette (mL)</span><span class="dv unset" id="nb-initial">—</span></div>
+      <div class="nb-data-row"><span class="dk">Final burette (mL)</span><span class="dv unset" id="nb-final">—</span></div>
+      <div class="nb-data-row"><span class="dk">Volume Na₂S₂O₃ (mL)</span><span class="dv unset" id="nb-vol">—</span></div>
+      <div class="nb-data-row"><span class="dk">Calculated DO (mg/L)</span><span class="dv unset" id="nb-do">—</span></div>
+    </div>
+
+    <div class="nb-section">
+      <h3>Qualitative Observations</h3>
+      <textarea class="nb-textarea" id="nb-qual" placeholder="Record colour changes, precipitate behaviour, anomalies…" rows="3"></textarea>
+    </div>
+
+    <div class="nb-section" id="nb-interp-section" style="display:none;">
+      <h3>Interpretation Questions</h3>
+      <div style="margin-bottom:7px;">
+        <div style="font-size:10px;color:var(--text-mid);margin-bottom:4px;">Is your result reliable?</div>
+        <select class="nb-select" id="nb-reliable">
+          <option value="">— Select —</option>
+          <option value="yes">Yes, method executed correctly</option>
+          <option value="maybe">Possibly — noticed potential errors</option>
+          <option value="no">No — significant errors occurred</option>
+        </select>
+      </div>
+      <div style="margin-bottom:7px;">
+        <div style="font-size:10px;color:var(--text-mid);margin-bottom:4px;">Your value was likely…</div>
+        <select class="nb-select" id="nb-bias">
+          <option value="">— Select —</option>
+          <option value="over">Overestimated (too high)</option>
+          <option value="correct">Accurate / within range</option>
+          <option value="under">Underestimated (too low)</option>
+        </select>
+      </div>
+      <div>
+        <div style="font-size:10px;color:var(--text-mid);margin-bottom:4px;">Procedural factors affecting your result:</div>
+        <textarea class="nb-textarea" id="nb-factors" placeholder="Identify steps where errors occurred and explain their effect on DO…" rows="3"></textarea>
+      </div>
+    </div>
+
+    <div class="submit-section" id="submitSection" style="display:none;">
+      <button class="btn primary" style="width:100%;" onclick="submitResults()">Submit Lab Report</button>
+    </div>
+  </div>
+</div>
+
+<!-- Results Overlay -->
+<div class="results-overlay" id="resultsOverlay">
+  <div class="results-card">
+    <h2>Lab Report — Feedback</h2>
+    <div class="do-comparison">
+      <div class="do-box">
+        <div class="do-label">Your Result</div>
+        <div class="do-val" id="res-student">—</div>
+        <div class="do-unit">mg / L</div>
+      </div>
+      <div class="do-box">
+        <div class="do-label">Reference Value</div>
+        <div class="do-val" id="res-ref">—</div>
+        <div class="do-unit">mg / L</div>
+      </div>
+    </div>
+    <div class="error-pct" id="res-error"></div>
+    <div class="feedback-list" id="feedbackList"></div>
+    <div style="margin-bottom:14px;">
+      <div style="font-family:'IBM Plex Mono',monospace;font-size:8px;color:var(--text-dim);text-transform:uppercase;letter-spacing:0.1em;margin-bottom:6px;">Your Reflection vs. Actual Errors</div>
+      <div id="reflectionFeedback" style="font-size:11px;color:var(--text-mid);line-height:1.55;padding:8px 10px;background:var(--surface2);border:1px solid var(--border);border-radius:2px;"></div>
+    </div>
+    <button class="btn primary" onclick="resetSimulation()">Run New Trial</button>
+  </div>
+</div>
+
+<script>
+let state = {
+  step: 0, mode: 'guided',
+  hasBubbles: false,
+  mnso4Added: false, alkIodideAdded: false,
+  fixingOrder: [], precipitateQuality: 'good',
+  titrationVolume: 0, starchAdded: false, starchTiming: null,
+  overshot: false, endpoint: false, endpointVol: 0,
+  trueDO: 8.2, initialBurette: 0.05, observations: []
+};
+
+const STEPS = [
+  { label: 'Collection' }, { label: 'Fixing' },
+  { label: 'Acidify' },    { label: 'Titrate' }, { label: 'Record' }
+];
+
+const HINTS = [
+  'Fill the BOD bottle to overflowing, then cap without introducing air. Air bubbles artificially elevate your DO result.',
+  'Add MnSO₄ first, then alkaline iodide. Insert pipette below the surface. Precipitate colour indicates how well oxygen was fixed.',
+  'Add H₂SO₄ carefully. The precipitate should dissolve completely, releasing iodine (yellow-brown solution).',
+  'Titrate with Na₂S₂O₃ until pale yellow, then add starch. Titrate to endpoint (blue → colourless). Do not overshoot.',
+  'Read the burette at the bottom of the meniscus. Record to 2 decimal places.',
+];
+
+let bottleFilled = false;
+
+function init() { renderStepNav(); renderStep(0); }
+
+function setMode(m) {
+  state.mode = m;
+  document.getElementById('btn-guided').classList.toggle('active', m === 'guided');
+  document.getElementById('btn-assess').classList.toggle('active', m === 'assessment');
+  renderStep(state.step);
+}
+
+function renderStepNav() {
+  const nav = document.getElementById('stepNav');
+  nav.innerHTML = '';
+  STEPS.forEach((s, i) => {
+    const pip = document.createElement('div'); pip.className = 'step-pip';
+    const sw  = document.createElement('div'); sw.className = 'step-wrap';
+    const dot = document.createElement('div');
+    dot.className = 'step-dot' + (i < state.step ? ' done' : '') + (i === state.step ? ' active' : '');
+    dot.textContent = i < state.step ? '' : i + 1;
+    const lbl = document.createElement('div'); lbl.className = 'step-label'; lbl.textContent = s.label;
+    sw.appendChild(dot); sw.appendChild(lbl); pip.appendChild(sw);
+    if (i < STEPS.length - 1) {
+      const conn = document.createElement('div');
+      conn.className = 'step-connector' + (i < state.step ? ' done' : '');
+      conn.style.marginBottom = '12px';
+      pip.appendChild(conn);
+    }
+    nav.appendChild(pip);
+  });
+}
+
+function renderStep(n) {
+  state.step = n; renderStepNav();
+  const area = document.getElementById('simArea');
+  area.innerHTML = '';
+  const hint = document.createElement('div');
+  hint.className = 'hint-box' + (state.mode === 'guided' ? ' visible' : '');
+  hint.textContent = HINTS[n]; area.appendChild(hint);
+  const title = document.createElement('div'); title.className = 'step-title';
+  const desc  = document.createElement('div'); desc.className  = 'step-desc';
+  area.appendChild(title); area.appendChild(desc);
+  if      (n === 0) renderCollection(area, title, desc);
+  else if (n === 1) renderFixing(area, title, desc);
+  else if (n === 2) renderAcidification(area, title, desc);
+  else if (n === 3) renderTitration(area, title, desc);
+  else if (n === 4) renderRecord(area, title, desc);
+}
+
+/* ── STEP 0 ── */
+function renderCollection(area, title, desc) {
+  title.textContent = 'Step 1 — Sample Collection';
+  desc.textContent  = 'Fill the BOD bottle with your water sample. Technique matters: trapped air bubbles will artificially increase your DO result.';
+  area.innerHTML += `
+  <div class="vessel-stage">
+    <div class="vessel-wrap">
+      <svg width="66" height="165" viewBox="0 0 66 165">
+        <rect x="14" y="8"  width="38" height="135" rx="4" fill="none" stroke="#dce1ea" stroke-width="1.5"/>
+        <rect x="18" y="3"  width="30" height="10"  rx="2" fill="#f7f8fa" stroke="#dce1ea" stroke-width="1.5"/>
+        <clipPath id="bottleClip"><rect x="15" y="9" width="36" height="133" rx="3"/></clipPath>
+        <rect id="bodLiquid" x="15" y="76" width="36" height="66" fill="rgba(90,170,240,0.4)" clip-path="url(#bottleClip)" class="liquid-fill"/>
+        <g id="bubbleGroup" opacity="0">
+          <circle cx="26" cy="96"  r="2.5" fill="rgba(255,255,255,0.8)"/>
+          <circle cx="39" cy="112" r="2"   fill="rgba(255,255,255,0.7)"/>
+          <circle cx="32" cy="82"  r="1.8" fill="rgba(255,255,255,0.75)"/>
+          <circle cx="45" cy="100" r="3"   fill="rgba(255,255,255,0.6)"/>
+          <circle cx="22" cy="118" r="1.8" fill="rgba(255,255,255,0.65)"/>
+        </g>
+        <line x1="48" y1="45"  x2="51" y2="45"  stroke="#dce1ea" stroke-width="1"/>
+        <line x1="48" y1="80"  x2="51" y2="80"  stroke="#dce1ea" stroke-width="1"/>
+        <line x1="48" y1="115" x2="51" y2="115" stroke="#dce1ea" stroke-width="1"/>
+      </svg>
+      <div class="vessel-label">BOD Bottle</div>
+      <div class="reaction-label" id="bodStatus">Empty</div>
+    </div>
+  </div>
+  <div class="bubble-toggle">
+    <div class="toggle-switch" id="bubbleToggle" onclick="toggleBubbles()"></div>
+    <span class="toggle-label">Introduce air bubbles during filling</span>
+  </div>
+  <div class="controls-row">
+    <button class="btn primary" id="fillBtn" onclick="fillBottle()">Fill BOD Bottle</button>
+  </div>
+  <div id="fillStatus" style="margin-top:8px;"></div>`;
+  if (state.hasBubbles) {
+    document.getElementById('bubbleToggle').classList.add('on');
+    document.getElementById('bubbleGroup').style.opacity = '1';
+  }
+}
+
+function toggleBubbles() {
+  if (bottleFilled) return;
+  state.hasBubbles = !state.hasBubbles;
+  document.getElementById('bubbleToggle').classList.toggle('on', state.hasBubbles);
+  document.getElementById('bubbleGroup').style.opacity = state.hasBubbles ? '1' : '0';
+}
+
+function fillBottle() {
+  if (bottleFilled) return;
+  bottleFilled = true;
+  const liq = document.getElementById('bodLiquid');
+  liq.setAttribute('y', '9'); liq.setAttribute('height', '133');
+  const s = document.getElementById('bodStatus');
+  s.textContent  = state.hasBubbles ? 'Filled (bubbles present)' : 'Filled (no bubbles)';
+  s.style.color  = state.hasBubbles ? 'var(--danger)' : 'var(--accent)';
+  document.getElementById('fillBtn').textContent = 'Bottle Filled ✓';
+  document.getElementById('fillBtn').disabled = true;
+  addObs('S1', state.hasBubbles
+    ? 'BOD bottle filled — visible air bubbles trapped in sample.'
+    : 'BOD bottle filled to overflow — no visible air bubbles.');
+  setTimeout(() => {
+    document.getElementById('fillStatus').innerHTML = `
+      <div class="status-badge ${state.hasBubbles ? 'warn' : 'ok'}" style="margin-bottom:8px;">
+        ${state.hasBubbles ? 'Bubbles present' : 'Sample collected correctly'}
+      </div><br>
+      <button class="btn primary" style="margin-top:6px;" onclick="advanceStep()">Proceed to Fixing →</button>`;
+  }, 700);
+}
+
+/* ── STEP 1 ── */
+function renderFixing(area, title, desc) {
+  title.textContent = 'Step 2 — Fixing the Oxygen';
+  desc.textContent  = 'Add MnSO₄ then alkaline iodide to fix dissolved oxygen as a precipitate. Order and completeness are critical.';
+  area.innerHTML += `
+  <div class="chem-eq">Mn²⁺ + 2OH⁻ → Mn(OH)₂  (white ppt)
+Mn(OH)₂ + ½O₂ → MnO(OH)₂  (brown ppt)</div>
+  <div class="vessel-stage">
+    <div class="vessel-wrap">
+      <div class="vessel-label">MnSO₄</div>
+      <svg width="28" height="84" viewBox="0 0 28 84">
+        <rect x="5" y="0" width="18" height="60" rx="3" fill="none" stroke="#dce1ea" stroke-width="1.5"/>
+        <rect x="6" y="24" width="16" height="35" rx="2" fill="rgba(180,180,220,0.4)"/>
+        <rect x="8" y="60" width="12" height="18" rx="1" fill="#f7f8fa" stroke="#dce1ea" stroke-width="1"/>
+      </svg>
+      <button class="btn" id="addMnBtn" onclick="addMnSO4()" style="font-size:9px;padding:4px 8px;">Add</button>
+    </div>
+    <div class="vessel-wrap">
+      <div class="vessel-label">Alk. Iodide</div>
+      <svg width="28" height="84" viewBox="0 0 28 84">
+        <rect x="5" y="0" width="18" height="60" rx="3" fill="none" stroke="#dce1ea" stroke-width="1.5"/>
+        <rect x="6" y="24" width="16" height="35" rx="2" fill="rgba(160,220,180,0.4)"/>
+        <rect x="8" y="60" width="12" height="18" rx="1" fill="#f7f8fa" stroke="#dce1ea" stroke-width="1"/>
+      </svg>
+      <button class="btn" id="addAlkBtn" onclick="addAlkIodide()" style="font-size:9px;padding:4px 8px;">Add</button>
+    </div>
+    <div class="vessel-wrap" style="margin-left:12px;">
+      <svg width="66" height="165" viewBox="0 0 66 165">
+        <rect x="14" y="8"  width="38" height="135" rx="4" fill="none" stroke="#dce1ea" stroke-width="1.5"/>
+        <rect x="18" y="3"  width="30" height="10"  rx="2" fill="#f7f8fa" stroke="#dce1ea" stroke-width="1.5"/>
+        <clipPath id="fixClip"><rect x="15" y="9" width="36" height="133" rx="3"/></clipPath>
+        <rect id="fixLiquid" x="15" y="9" width="36" height="133" fill="rgba(90,170,240,0.4)" clip-path="url(#fixClip)" class="liquid-fill"/>
+        <rect id="precipLayer" x="15" y="124" width="36" height="18" fill="rgba(220,216,208,0.92)" clip-path="url(#fixClip)" class="precipitate-layer"/>
+      </svg>
+      <div class="vessel-label">BOD Bottle</div>
+      <div class="reaction-label" id="fixStatus">Unfixed</div>
+    </div>
+  </div>
+  <div id="fixingControls"></div>`;
+}
+
+function addMnSO4() {
+  if (state.mnso4Added) return;
+  state.mnso4Added = true; state.fixingOrder.push('mn');
+  document.getElementById('addMnBtn').disabled = true;
+  addObs('S2', 'MnSO₄ added — white gelatinous precipitate forming.');
+  document.getElementById('precipLayer').classList.add('visible');
+  document.getElementById('fixStatus').textContent = 'Mn(OH)₂ precipitating';
+  checkFixingComplete();
+}
+
+function addAlkIodide() {
+  if (state.alkIodideAdded) return;
+  if (!state.mnso4Added) state.fixingOrder.push('alk_first');
+  state.alkIodideAdded = true; state.fixingOrder.push('alk');
+  document.getElementById('addAlkBtn').disabled = true;
+  addObs('S2', 'Alkaline iodide added.');
+  checkFixingComplete();
+}
+
+function checkFixingComplete() {
+  if (!state.mnso4Added || !state.alkIodideAdded) return;
+  const wrong = state.fixingOrder[0] === 'alk_first';
+  state.precipitateQuality = wrong ? 'incomplete' : 'good';
+  setTimeout(() => {
+    document.getElementById('precipLayer').setAttribute('fill', wrong ? 'rgba(160,120,60,0.45)' : 'rgba(155,85,15,0.88)');
+    document.getElementById('fixLiquid').setAttribute('fill', wrong ? 'rgba(140,120,80,0.5)' : 'rgba(140,88,28,0.72)');
+    addObs('S2', wrong
+      ? 'Precipitate pale/uneven — incomplete oxygen fixation suspected.'
+      : 'Precipitate turns brown/orange — oxygen fixed successfully.');
+    const s = document.getElementById('fixStatus');
+    s.textContent = wrong ? 'Incomplete fix' : 'O₂ fixed ✓';
+    s.style.color = wrong ? 'var(--danger)' : 'var(--accent)';
+    document.getElementById('fixingControls').innerHTML = `
+      <div class="status-badge ${wrong ? 'err' : 'ok'}" style="margin-bottom:8px;">
+        ${wrong ? 'Incorrect reagent order' : 'Oxygen fixed successfully'}
+      </div><br>
+      <button class="btn primary" style="margin-top:6px;" onclick="advanceStep()">Proceed to Acidification →</button>`;
+  }, 600);
+}
+
+/* ── STEP 2 ── */
+function renderAcidification(area, title, desc) {
+  title.textContent = 'Step 3 — Acidification';
+  desc.textContent  = 'Add sulfuric acid. The brown precipitate dissolves and iodine is released, turning the solution yellow-brown.';
+  area.innerHTML += `
+  <div class="chem-eq">MnO(OH)₂ + 2I⁻ + 4H⁺ → Mn²⁺ + I₂ + 3H₂O
+I₂ produced ∝ O₂ originally present</div>
+  <div class="vessel-stage">
+    <div class="vessel-wrap">
+      <div class="vessel-label">H₂SO₄</div>
+      <svg width="28" height="84" viewBox="0 0 28 84">
+        <rect x="5" y="0" width="18" height="60" rx="3" fill="none" stroke="#dce1ea" stroke-width="1.5"/>
+        <rect x="6" y="18" width="16" height="41" rx="2" fill="rgba(240,200,70,0.35)"/>
+        <rect x="8" y="60" width="12" height="18" rx="1" fill="#f7f8fa" stroke="#dce1ea" stroke-width="1"/>
+      </svg>
+      <button class="btn" id="addAcidBtn" onclick="addAcid()">Add H₂SO₄</button>
+    </div>
+    <div class="vessel-wrap" style="margin-left:12px;">
+      <svg width="66" height="165" viewBox="0 0 66 165">
+        <rect x="14" y="8"  width="38" height="135" rx="4" fill="none" stroke="#dce1ea" stroke-width="1.5"/>
+        <rect x="18" y="3"  width="30" height="10"  rx="2" fill="#f7f8fa" stroke="#dce1ea" stroke-width="1.5"/>
+        <clipPath id="acidClip"><rect x="15" y="9" width="36" height="133" rx="3"/></clipPath>
+        <rect id="acidLiquid" x="15" y="9" width="36" height="133" fill="rgba(140,88,28,0.72)" clip-path="url(#acidClip)" class="liquid-fill"/>
+        <rect id="acidPrecip" x="15" y="124" width="36" height="18" fill="rgba(155,85,15,0.88)" clip-path="url(#acidClip)" style="transition:opacity 1.1s ease;"/>
+      </svg>
+      <div class="vessel-label">BOD Bottle</div>
+      <div class="reaction-label" id="acidStatus">Brown precipitate present</div>
+    </div>
+  </div>
+  <div id="acidControls"></div>`;
+}
+
+function addAcid() {
+  document.getElementById('addAcidBtn').disabled = true;
+  addObs('S3', 'H₂SO₄ added — precipitate dissolving, iodine being released.');
+  setTimeout(() => {
+    document.getElementById('acidPrecip').style.opacity = '0';
+    document.getElementById('acidLiquid').setAttribute('fill', 'rgba(170,132,18,0.78)');
+    const s = document.getElementById('acidStatus');
+    s.textContent = 'Iodine released — yellow-brown'; s.style.color = 'var(--accent2)';
+    addObs('S3', 'Precipitate dissolved. I₂ released — solution is yellow-brown.');
+    setTimeout(() => {
+      document.getElementById('acidControls').innerHTML = `
+        <div class="status-badge ok" style="margin-bottom:8px;">Iodine released ✓</div><br>
+        <button class="btn primary" style="margin-top:6px;" onclick="advanceStep()">Proceed to Titration →</button>`;
+    }, 700);
+  }, 650);
+}
+
+/* ── STEP 3 ── */
+function computeTrueEndpoint() {
+  let do_ = state.trueDO;
+  if (state.hasBubbles) do_ += 1.4;
+  if (state.precipitateQuality === 'incomplete') do_ -= 1.8;
+  return parseFloat(do_.toFixed(2));
+}
+
+function renderTitration(area, title, desc) {
+  title.textContent = 'Step 4 — Titration with Na₂S₂O₃';
+  desc.innerHTML    = 'Titrate iodine with sodium thiosulfate. Add starch when solution is <em>pale yellow</em>. Titrate to endpoint (blue → colourless).';
+  state.endpointVol = computeTrueEndpoint();
+  area.innerHTML += `
+  <div class="chem-eq">I₂ + 2S₂O₃²⁻ → 2I⁻ + S₄O₆²⁻
+Endpoint: blue starch-iodine complex → colourless</div>
+  <div style="display:flex;align-items:flex-start;gap:20px;margin-bottom:8px;">
+    <div class="vessel-wrap">
+      <div class="vessel-label" style="margin-bottom:2px;">Na₂S₂O₃ Burette</div>
+      <svg width="42" height="218" viewBox="0 0 42 218">
+        <rect x="15" y="0" width="12" height="185" rx="2" fill="none" stroke="#dce1ea" stroke-width="1.5"/>
+        <clipPath id="burClip"><rect x="16" y="1" width="10" height="183"/></clipPath>
+        <rect id="burLiquid" x="16" y="1" width="10" height="183" fill="rgba(170,215,255,0.5)" clip-path="url(#burClip)" style="transition:height 0.3s,y 0.3s;"/>
+        <line x1="27" y1="9"   x2="30" y2="9"   stroke="#dce1ea" stroke-width="1"/>
+        <text x="31" y="12"  font-size="6.5" fill="#7a8699" font-family="IBM Plex Mono">0</text>
+        <line x1="27" y1="46"  x2="30" y2="46"  stroke="#dce1ea" stroke-width="1"/>
+        <text x="31" y="49"  font-size="6.5" fill="#7a8699" font-family="IBM Plex Mono">5</text>
+        <line x1="27" y1="82"  x2="30" y2="82"  stroke="#dce1ea" stroke-width="1"/>
+        <text x="31" y="85"  font-size="6.5" fill="#7a8699" font-family="IBM Plex Mono">10</text>
+        <line x1="27" y1="119" x2="30" y2="119" stroke="#dce1ea" stroke-width="1"/>
+        <text x="31" y="122" font-size="6.5" fill="#7a8699" font-family="IBM Plex Mono">15</text>
+        <line x1="27" y1="155" x2="30" y2="155" stroke="#dce1ea" stroke-width="1"/>
+        <text x="31" y="158" font-size="6.5" fill="#7a8699" font-family="IBM Plex Mono">20</text>
+        <line id="meniscusLine" x1="13" y1="9" x2="27" y2="9" stroke="#1a7a5e" stroke-width="0.8" stroke-dasharray="2,2" opacity="0.6"/>
+        <rect x="13" y="185" width="16" height="7" rx="2" fill="#f7f8fa" stroke="#dce1ea" stroke-width="1.5"/>
+        <line x1="21" y1="192" x2="21" y2="204" stroke="#dce1ea" stroke-width="2"/>
+        <polygon points="17,204 25,204 21,216" fill="#f7f8fa" stroke="#dce1ea" stroke-width="1.5"/>
+      </svg>
+      <div class="meniscus-note">Read at meniscus bottom</div>
+    </div>
+    <div class="vessel-wrap" style="margin-top:18px;">
+      <svg width="96" height="138" viewBox="0 0 96 138">
+        <path d="M34,8 L34,60 L8,130 L88,130 L62,60 L62,8 Z" fill="none" stroke="#dce1ea" stroke-width="1.5"/>
+        <path d="M28,6 L68,6" stroke="#dce1ea" stroke-width="1.5"/>
+        <clipPath id="flaskClip"><path d="M34,8 L34,60 L8,130 L88,130 L62,60 L62,8 Z"/></clipPath>
+        <rect id="flaskLiquid" x="4" y="66" width="88" height="66" fill="rgba(170,132,18,0.78)" clip-path="url(#flaskClip)" class="liquid-fill"/>
+        <circle id="starchDot" cx="48" cy="120" r="0" fill="rgba(30,60,200,0.8)" style="transition:r 0.5s;"/>
+      </svg>
+      <div class="vessel-label">Conical Flask</div>
+      <div class="reaction-label" id="flaskStatus">Yellow-brown (iodine)</div>
+    </div>
+  </div>
+  <div class="titration-row">
+    <div class="slider-group">
+      <label>Na₂S₂O₃ added</label>
+      <input type="range" id="titSlider" min="0" max="250" value="0" oninput="onTitrate(this.value)"/>
+      <span class="volume-display" id="titVolDisplay">0.00 mL</span>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+      <button class="btn" id="starchBtn" onclick="addStarch()">Add Starch Indicator</button>
+      <div class="status-badge" id="endpointBadge">Titrating…</div>
+    </div>
+    <div id="titrationObs" style="font-size:10px;color:var(--text-dim);font-style:italic;min-height:16px;"></div>
+  </div>`;
+  updateBurette(0);
+}
+
+function onTitrate(val) {
+  const mL = parseFloat(val) / 10;
+  state.titrationVolume = mL;
+  updateBurette(mL); updateFlaskColor(mL);
+  document.getElementById('titVolDisplay').textContent = mL.toFixed(2) + ' mL';
+  const ep  = state.endpointVol;
+  const obs = document.getElementById('titrationObs');
+  if (!state.starchAdded && mL > ep * 0.85 && mL < ep) obs.textContent = 'Solution turning pale yellow — approaching endpoint.';
+  if (state.starchAdded) {
+    if (mL >= ep && !state.endpoint) {
+      state.endpoint = true; state.endpointVol = mL;
+      obs.textContent = 'Endpoint reached — blue → colourless!'; obs.style.color = 'var(--accent)';
+      addObs('S4', `Endpoint reached at ${mL.toFixed(2)} mL Na₂S₂O₃.`);
+      document.getElementById('endpointBadge').textContent = 'Endpoint ✓';
+      document.getElementById('endpointBadge').className = 'status-badge ok';
+      showRecordBtn();
+    }
+    if (mL > ep + 0.5 && !state.overshot) {
+      state.overshot = true;
+      obs.textContent = 'OVERSHOOT — excess thiosulfate added past endpoint!'; obs.style.color = 'var(--danger)';
+      document.getElementById('endpointBadge').textContent = 'Overshot ⚠';
+      document.getElementById('endpointBadge').className = 'status-badge err';
+      addObs('S4', `Endpoint overshot — continued to ${mL.toFixed(2)} mL.`);
+    }
+  }
+}
+
+function updateBurette(mL) {
+  const liqH = Math.max(0, 183 * (1 - Math.min(mL / 25, 1)));
+  const liq  = document.getElementById('burLiquid');
+  if (!liq) return;
+  liq.setAttribute('y', '1'); liq.setAttribute('height', liqH.toString());
+  const ml = document.getElementById('meniscusLine');
+  if (ml) { const y = 1 + liqH; ml.setAttribute('y1', y); ml.setAttribute('y2', y); }
+  const fin = state.initialBurette + mL;
+  document.getElementById('nb-initial').textContent = state.initialBurette.toFixed(2) + ' mL';
+  document.getElementById('nb-initial').className = 'dv';
+  document.getElementById('nb-final').textContent  = fin.toFixed(2) + ' mL';
+  document.getElementById('nb-final').className  = 'dv';
+  document.getElementById('nb-vol').textContent   = mL.toFixed(2) + ' mL';
+  document.getElementById('nb-vol').className   = 'dv';
+}
+
+function updateFlaskColor(mL) {
+  const ep    = state.endpointVol;
+  const ratio = Math.min(mL / Math.max(ep, 0.01), 1.1);
+  const liq   = document.getElementById('flaskLiquid');
+  const status= document.getElementById('flaskStatus');
+  if (!liq) return;
+  if (!state.starchAdded) {
+    if      (ratio < 0.6)  liq.setAttribute('fill', 'rgba(170,132,18,0.78)');
+    else if (ratio < 0.85) liq.setAttribute('fill', 'rgba(192,162,28,0.62)');
+    else                   liq.setAttribute('fill', 'rgba(212,192,48,0.48)');
+    if (status) status.textContent = ratio > 0.85 ? 'Pale yellow' : 'Yellow-brown';
+  } else {
+    if      (ratio < 0.95) { liq.setAttribute('fill', 'rgba(30,60,200,0.78)'); if (status) { status.textContent = 'Blue (starch complex)'; status.style.color = '#2a4cc0'; } }
+    else if (ratio < 1.0)  { liq.setAttribute('fill', 'rgba(60,90,200,0.48)'); }
+    else                   { liq.setAttribute('fill', 'rgba(175,205,225,0.38)'); if (status) { status.textContent = 'Colourless (endpoint)'; status.style.color = 'var(--accent)'; } }
+  }
+}
+
+function addStarch() {
+  if (state.starchAdded) return;
+  const mL = state.titrationVolume; const ep = state.endpointVol;
+  state.starchAdded = true;
+  if      (mL < ep * 0.7)  { state.starchTiming = 'early';   addObs('S4', 'Starch added early — intense blue (excess I₂). Endpoint harder to detect accurately.'); }
+  else if (mL <= ep * 0.9) { state.starchTiming = 'correct'; addObs('S4', 'Starch added at pale yellow — correct timing. Blue starch-iodine complex formed.'); }
+  else                      { state.starchTiming = 'late';    addObs('S4', 'Starch added late — endpoint may be indistinct.'); }
+  document.getElementById('starchBtn').disabled = true;
+  document.getElementById('starchBtn').textContent = 'Starch Added ✓';
+  const liq = document.getElementById('flaskLiquid');
+  if (liq) liq.setAttribute('fill', 'rgba(30,60,200,0.78)');
+  const st = document.getElementById('starchDot'); if (st) st.setAttribute('r', '7');
+  const s  = document.getElementById('flaskStatus'); if (s) { s.textContent = 'Blue (starch complex)'; s.style.color = '#2a4cc0'; }
+}
+
+function showRecordBtn() {
+  const row = document.querySelector('.titration-row');
+  if (!row || document.getElementById('proceedTitr')) return;
+  const calcDO = calculateDO();
+  document.getElementById('nb-do').textContent = calcDO.toFixed(2) + ' mg/L';
+  document.getElementById('nb-do').className   = 'dv';
+  const btn = document.createElement('button');
+  btn.className = 'btn primary'; btn.id = 'proceedTitr';
+  btn.style.marginTop = '8px'; btn.textContent = 'Record Results →';
+  btn.onclick = advanceStep; row.appendChild(btn);
+}
+
+function calculateDO() {
+  const vol = state.overshot
+    ? state.endpointVol + (state.titrationVolume - state.endpointVol) * 0.4
+    : state.titrationVolume;
+  let adj = vol;
+  if (state.starchTiming === 'late') adj *= 0.97;
+  return parseFloat(adj.toFixed(2));
+}
+
+/* ── STEP 4 ── */
+function renderRecord(area, title, desc) {
+  title.textContent = 'Step 5 — Record & Interpret';
+  desc.textContent  = 'Complete your lab notebook entries before submitting. Interpret the reliability of your result from your observations.';
+  const calcDO = calculateDO();
+  area.innerHTML += `
+  <div style="background:var(--surface);border:1px solid var(--border);padding:13px 16px;margin-bottom:10px;max-width:360px;border-radius:2px;box-shadow:var(--shadow);">
+    <div style="font-family:'IBM Plex Mono',monospace;font-size:8px;color:var(--text-dim);text-transform:uppercase;letter-spacing:0.1em;margin-bottom:8px;">Calculated Results</div>
+    <div class="nb-data-row">
+      <span class="dk">Volume Na₂S₂O₃ used</span>
+      <span class="dv">${state.titrationVolume.toFixed(2)} mL</span>
+    </div>
+    <div class="nb-data-row">
+      <span class="dk">Dissolved Oxygen</span>
+      <span class="dv" style="font-size:20px;">${calcDO.toFixed(2)} mg/L</span>
+    </div>
+    ${state.overshot ? '<div style="font-size:10px;color:var(--danger);margin-top:5px;">⚠ Endpoint may have been overshot.</div>' : ''}
+  </div>
+  <div style="font-size:11px;color:var(--text-mid);max-width:360px;line-height:1.5;">
+    Complete the <strong>Interpretation Questions</strong> in the notebook panel, then click <strong>Submit Lab Report</strong>.
+  </div>`;
+  document.getElementById('nb-interp-section').style.display = 'block';
+  document.getElementById('submitSection').style.display = 'block';
+}
+
+/* ── SHARED ── */
+function advanceStep() { bottleFilled = false; renderStep(state.step + 1); }
+
+function addObs(step, text) {
+  state.observations.push({ step, text });
+  const log = document.getElementById('obsLog');
+  if (log.children.length === 1 && log.children[0].style.fontStyle === 'italic') log.innerHTML = '';
+  const entry = document.createElement('div'); entry.className = 'obs-entry';
+  entry.innerHTML = `<span class="obs-step">${step}</span><span>${text}</span>`;
+  log.appendChild(entry); log.scrollTop = log.scrollHeight;
+}
+
+function submitResults() {
+  const reliable = document.getElementById('nb-reliable').value;
+  const bias     = document.getElementById('nb-bias').value;
+  if (!reliable || !bias) { alert('Please complete all interpretation questions before submitting.'); return; }
+
+  const studentDO = calculateDO();
+  const refDO     = state.trueDO;
+  const pctError  = Math.abs((studentDO - refDO) / refDO * 100);
+
+  document.getElementById('res-student').textContent = studentDO.toFixed(2);
+  document.getElementById('res-ref').textContent     = refDO.toFixed(2);
+  document.getElementById('res-error').innerHTML     = `Percentage error: <span>${pctError.toFixed(1)}%</span>`;
+
+  const feedbacks = [];
+  if (state.hasBubbles)
+    feedbacks.push({ type: 'issue', title: 'Air Bubbles in Sample',
+      text: 'Trapped air bubbles introduced additional dissolved oxygen. This artificially increased iodine released, causing overestimation of DO.' });
+  if (state.precipitateQuality === 'incomplete')
+    feedbacks.push({ type: 'issue', title: 'Incorrect Reagent Order (Fixing)',
+      text: 'Adding alkaline iodide before MnSO₄ produced an uneven precipitate and incomplete oxygen fixation. Less iodine was released, causing underestimation of DO.' });
+  if (state.overshot)
+    feedbacks.push({ type: 'issue', title: 'Endpoint Overshoot',
+      text: 'Adding excess Na₂S₂O₃ past the colourless endpoint inflates the volume recorded, causing underestimation of DO. The true endpoint is at first colour disappearance.' });
+  if (state.starchTiming === 'early')
+    feedbacks.push({ type: 'info', title: 'Early Starch Addition',
+      text: 'Adding starch when substantial iodine remains creates intense blue colour, increasing risk of overshoot and endpoint detection errors.' });
+  else if (state.starchTiming === 'late')
+    feedbacks.push({ type: 'info', title: 'Late Starch Addition',
+      text: 'Adding starch near the endpoint makes the colour change difficult to detect, potentially leading to a slight underestimation.' });
+  if (feedbacks.length === 0)
+    feedbacks.push({ type: 'ok', title: 'No Procedural Errors Detected',
+      text: 'Technique was correctly applied. Your result should be close to the reference value. Small differences may arise from meniscus reading uncertainty (±0.05 mL).' });
+
+  const fl = document.getElementById('feedbackList');
+  fl.innerHTML = '';
+  feedbacks.forEach(f => { fl.innerHTML += `<div class="feedback-item ${f.type}"><strong>${f.title}</strong>${f.text}</div>`; });
+
+  const actualErrors = [];
+  if (state.hasBubbles) actualErrors.push('over');
+  if (state.precipitateQuality === 'incomplete' || state.overshot) actualErrors.push('under');
+  const noErrors = actualErrors.length === 0;
+
+  let reflText;
+  if      (noErrors && bias === 'correct')
+    reflText = '✓ Correct — no significant errors occurred; your result reflects the reference value.';
+  else if (actualErrors.includes('over') && !actualErrors.includes('under') && bias === 'over')
+    reflText = '✓ Correct identification — air bubbles caused overestimation, as you identified.';
+  else if (actualErrors.includes('under') && !actualErrors.includes('over') && bias === 'under')
+    reflText = '✓ Correct identification — procedural errors led to underestimation, as you identified.';
+  else if (!noErrors && bias === 'correct')
+    reflText = '✗ Errors were present that affected your result — review the feedback above.';
+  else
+    reflText = 'Review the feedback above against your stated assessment. Consider how each procedural step contributes systematic error in either direction.';
+
+  document.getElementById('reflectionFeedback').textContent = reflText;
+  document.getElementById('resultsOverlay').classList.add('visible');
+}
+
+function resetSimulation() {
+  state = {
+    step: 0, mode: state.mode,
+    hasBubbles: false, mnso4Added: false, alkIodideAdded: false,
+    fixingOrder: [], precipitateQuality: 'good',
+    titrationVolume: 0, starchAdded: false, starchTiming: null,
+    overshot: false, endpoint: false, endpointVol: 0,
+    trueDO: 8.2, initialBurette: 0.05, observations: []
+  };
+  bottleFilled = false;
+  document.getElementById('obsLog').innerHTML = '<div class="obs-entry" style="color:var(--text-dim);font-style:italic;">Observations appear here as you proceed…</div>';
+  ['nb-initial','nb-final','nb-vol','nb-do'].forEach(id => {
+    document.getElementById(id).textContent = '—';
+    document.getElementById(id).className = 'dv unset';
+  });
+  document.getElementById('nb-qual').value = '';
+  document.getElementById('nb-interp-section').style.display = 'none';
+  document.getElementById('submitSection').style.display = 'none';
+  document.getElementById('resultsOverlay').classList.remove('visible');
+  renderStepNav(); renderStep(0);
+}
+
+init();
+</script>
+</body>
+</html>
